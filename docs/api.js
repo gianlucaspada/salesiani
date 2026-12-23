@@ -30,6 +30,7 @@ window.API = (() => {
     stato: (id, s) => rpc('app_stato', { p_attivita: id, p_stato: s }),
     pianifica: (id, d) => rpc('app_pianifica', { p_attivita: id, p_data: d }),
     procurare: (id, v) => rpc('app_procurare', { p_attivita: id, p_valore: v }),
+    rimanda: (id, v) => rpc('app_rimanda', { p_attivita: id, p_attivo: v }),
     nota: (id, t) => rpc('app_nota', { p_attivita: id, p_testo: t }),
     zaino: (data, voce, messo) => rpc('app_zaino', { p_data: data, p_voce: voce, p_messo: messo })
   };

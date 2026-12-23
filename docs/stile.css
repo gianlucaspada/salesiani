@@ -68,6 +68,7 @@ dialog::backdrop{background:rgb(0 0 0/.6)}
 .alto{display:flex;justify-content:space-between;align-items:center}.alto h2{font:700 1.9rem/1.1 var(--forma)}.chiudi{width:44px;height:44px;text-align:center;font-size:1.2rem}
 .pieno{margin:12px 0;font-size:1.06rem;overflow-wrap:anywhere}.pieno a{color:var(--blu)}
 .scelte{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.scelte button{display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 12px;border:2px solid var(--linea);font-weight:600}.scelte [aria-pressed=true]{border-color:var(--testo);background:var(--piano)}
+.rinvio{margin-top:14px;display:grid;gap:8px}.rinvio button{min-height:48px;padding:8px 16px;border:2px solid var(--testo);font-weight:600;text-align:center}
 .piano{display:flex;gap:8px;margin-top:8px}
 input[type=date],input[type=text],textarea{width:100%;min-height:48px;padding:10px 12px;border:2px solid var(--tenue);background:var(--fondo);border-radius:0;font-size:1rem}
 textarea{display:block;margin:8px 0}

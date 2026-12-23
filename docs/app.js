@@ -46,11 +46,15 @@ const verificaValida = a => a.genitori && (!a.lollo || Date.parse(a.genitori.il)
 // Un'attività archiviata dall'Excel resta modificabile fino al giorno della consegna.
 const bloccata = a => !!a.archiviata && a.consegna < oggi();
 const daVerificare = a => !bloccata(a) && a.lollo && a.lollo.stato !== 'Da fare' && !verificaValida(a);
-const dichiarato = a => a.lollo ? a.lollo.stato : a.archiviata ? 'Fatto' : 'Da fare';
+// Un compito rimandato si riapre per Lollo; ai genitori resta visibile ciò che aveva segnato.
+const dichiarato = a => a.rinviata && !genitore() ? 'Da fare' : a.lollo ? a.lollo.stato : a.archiviata ? 'Fatto' : 'Da fare';
 const effettivo = a => genitore() && verificaValida(a) ? a.genitori.stato : dichiarato(a);
 const chiusa = a => bloccata(a) || effettivo(a) === 'Fatto';
 const prova = a => a.tipo === 'Verifica' || a.tipo === 'Interrogazione';
-const inRitardo = a => !bloccata(a) && a.tipo !== 'Materiale' && a.consegna < oggi() && ['Da fare', 'Parziale'].includes(effettivo(a));
+const inRitardo = a => !bloccata(a) && (a.tipo !== 'Materiale' || a.rinviata) && a.consegna < oggi() && ['Da fare', 'Parziale'].includes(effettivo(a));
+
+// a.rinviata manca finché il database non conosce il rinvio: in quel caso il pulsante non compare.
+const rimandabile = a => typeof a.rinviata === 'boolean' && !bloccata(a) && verificaValida(a) && a.genitori.stato !== 'Fatto' && !!(a.lollo || a.archiviata);
 
 /* ---------- salvataggi ---------- */
 async function salva(modifica, invia) {
@@ -69,6 +73,7 @@ function cambiaStato(a, stato) {
   return salva(() => {
     const x = trova(a.id);
     x[genitore() ? 'genitori' : 'lollo'] = v;
+    if (x.rinviata && (!genitore() || stato === 'Fatto')) x.rinviata = false;
     if (x.storia) x.storia.push({ livello: D.ruolo, ...v });
   }, () => API.stato(a.id, stato));
 }
@@ -82,6 +87,7 @@ function riga(a, opz = {}) {
   if (a.procurare && s !== 'Fatto') info.push(h('span', { class: 'procura' }, 'da procurare'));
   if (opz.consegna) info.push(h('span', {}, `per ${breve(a.consegna)}`));
   if (a.pianificata && s !== 'Fatto' && !opz.nelPiano) info.push(h('span', {}, `lo ${genitore() ? 'fa' : 'faccio'} ${breve(a.pianificata)}`));
+  if (a.rinviata) info.push(h('span', { class: 'dubbio' }, genitore() ? 'rimandato a Lollo' : 'da rivedere con mamma e papà'));
   if (genitore() && !bloccata(a) && (a.lollo || a.genitori)) {
     if (a.lollo) info.push(h('span', {}, `Lollo: ${dichiarato(a).toLowerCase()}`));
     if (a.genitori) info.push(h('span', { class: verificaValida(a) ? 'ok' : 'dubbio' }, verificaValida(a) ? `verificato: ${a.genitori.stato.toLowerCase()}` : 'da verificare di nuovo'));
@@ -236,13 +242,15 @@ function dettaglio(id) {
     bloccata(a) ? h('p', { class: 'info' }, `Completata e archiviata ${breve(a.archiviata)}`) : [
       gen ? h('p', { class: 'riepilogo' }, a.lollo ? `Lollo ha segnato: ${a.lollo.stato.toLowerCase()} (${quando(a.lollo.il)}).` : 'Lollo non ha ancora segnato niente.') : null,
       h('h3', {}, gen ? 'La vostra verifica' : 'A che punto sei?'),
-      h('div', { class: 'scelte' }, STATI.map(s => h('button', { class: CLASSE[s], 'aria-pressed': String(s === attuale), onclick: () => fai(() => cambiaStato(a, s)) }, simbolo(s), s))),
+      h('div', { class: 'scelte' }, STATI.map(s => h('button', { class: CLASSE[s], 'aria-pressed': String(s === attuale), onclick: () => fai(() => cambiaStato(a, s).then(() => { if (D && gen && s !== 'Fatto' && rimandabile(trova(id)) && !document.querySelector('dialog')) dettaglio(id); })) }, simbolo(s), s))),
+      !gen && a.rinviata ? h('p', { class: 'riepilogo' }, 'Da rivedere con mamma e papà. Quando l’hai completato, segnalo di nuovo.') : null,
+      gen && rimandabile(a) ? h('div', { class: 'rinvio' }, h('p', {}, a.rinviata ? 'Rimandato: Lollo lo vede riaperto.' : 'Lollo lo vede ancora come l’ha segnato lui.'), h('button', { class: a.rinviata ? null : 'primario', onclick: () => { const v = !a.rinviata; fai(() => salva(() => { trova(id).rinviata = v; }, () => API.rimanda(id, v))); } }, a.rinviata ? 'Annulla il rinvio' : 'Rimanda a Lollo')) : null,
       !gen && a.consegna > oggi() ? [h('h3', {}, h('label', { for: 'piano' }, 'Lo farò il')), h('div', { class: 'piano' }, campo, a.pianificata ? h('button', { onclick: () => fai(() => salva(() => { trova(id).pianificata = null; }, () => API.pianifica(id, null))) }, 'Togli') : null)] : null,
       a.tipo === 'Materiale' ? h('label', { class: 'interruttore' }, h('input', { type: 'checkbox', checked: a.procurare, onchange: e => { const v = e.target.checked; fai(() => salva(() => { trova(id).procurare = v; }, () => API.procurare(id, v))); } }), 'Da procurare (non ce l’abbiamo in casa)') : null],
     gen && a.avvertenza ? h('p', { class: 'riepilogo' }, `Dal registro: ${a.avvertenza}`) : null,
     gen ? [h('h3', {}, h('label', { for: 'nota' }, 'Nota riservata ai genitori')), nota,
       h('div', { class: 'azioni' }, h('button', { class: 'primario', onclick: () => { const t = nota.value.trim(); fai(() => salva(() => { trova(id).nota = t ? { testo: t, autore: D.nome, il: new Date().toISOString() } : null; }, () => API.nota(id, t))); } }, 'Salva nota')),
-      a.storia?.length ? h('details', {}, h('summary', {}, 'Storia degli stati'), h('ul', { class: 'storia' }, [...a.storia].reverse().map(s => h('li', {}, `${quando(s.il)}: ${s.autore}, ${s.stato.toLowerCase()}`)))) : null] : null));
+      a.storia?.length ? h('details', {}, h('summary', {}, 'Storia degli stati'), h('ul', { class: 'storia' }, [...a.storia].reverse().map(s => h('li', {}, `${quando(s.il)}: ${s.autore}, ${s.livello === 'rinvio' ? s.stato : s.stato.toLowerCase()}`)))) : null] : null));
   document.body.append(dlg); dlg.showModal();
 }
 
