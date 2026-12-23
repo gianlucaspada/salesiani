@@ -18,6 +18,14 @@
 <input id="codice" name="codice" type="password" autocomplete="off">
 <button class="primario" type="submit">Salva il codice</button>
 </form>
+<form class="ingresso" id="invio" hidden>
+<label for="dati">Differenze da inviare</label>
+<textarea id="dati" rows="6" autocomplete="off" spellcheck="false"></textarea>
+<button class="primario" type="submit">Invia all’app</button>
+<p id="risposta" role="status">Nessun invio.</p>
+<h2>Elenco per il confronto</h2>
+<pre id="elenco"></pre>
+</form>
 </main>
 <script src="config.js"></script>
 <script src="aggiorna.js"></script>

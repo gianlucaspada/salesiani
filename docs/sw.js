@@ -1,5 +1,5 @@
 // Tiene in memoria solo i file dell'app, mai i dati del database.
-const V = 'salesiani-3';
+const V = 'salesiani-4';
 const F = ['./', 'index.html', 'stile.css', 'config.js', 'api.js', 'app.js', 'manifest.webmanifest', 'icone/192.png', 'icone/512.png', 'font/barlow-latin-400-normal.woff2', 'font/barlow-latin-600-normal.woff2', 'font/barlow-condensed-latin-600-normal.woff2', 'font/barlow-condensed-latin-700-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));

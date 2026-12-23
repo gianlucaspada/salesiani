@@ -5,6 +5,8 @@
 :root{color-scheme:light dark;--fondo:#fff;--piano:#f1f1f3;--testo:#000;--tenue:#5b5b63;--linea:#d9d9de;--rosso:#c4001d;--verde:#13703f;--ambra:#8f5600;--blu:#1c559f;--forma:"Barlow Condensed","Arial Narrow",sans-serif}
 @media(prefers-color-scheme:dark){:root{--fondo:#161618;--piano:#242427;--testo:#f5f5f6;--tenue:#a9a9b2;--linea:#38383d;--rosso:#ff5265;--verde:#58c48b;--ambra:#e6a84c;--blu:#82b1f2}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fondo);color:var(--testo);font:400 1rem/1.45 Barlow,system-ui,sans-serif}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}

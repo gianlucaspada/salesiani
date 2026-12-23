@@ -1,7 +1,7 @@
 """Confronta il foglio Excel con l'app Salesiani. Non modifica mai l'Excel e non si collega a nulla.
   aggiorna.py stati FILE.xlsx elenco.txt   -> stati verificati nell'app da riportare nell'Excel
-  aggiorna.py invio FILE.xlsx elenco.txt   -> comandi JavaScript con le sole differenze da mandare all'app
-elenco.txt contiene il risultato di SALESIANI.elenco(), copiato tale e quale."""
+  aggiorna.py invio FILE.xlsx elenco.txt   -> blocchi di testo con le sole differenze da inviare all'app
+elenco.txt contiene il testo sotto "Elenco per il confronto" di aggiorna.html, copiato tale e quale."""
 import sys, json, hashlib, datetime as dt, openpyxl
 def d(v): return v.strftime('%Y-%m-%d') if isinstance(v,(dt.datetime,dt.date)) else None
 def testo(o): return json.dumps(o,ensure_ascii=False,separators=(',',':'))
@@ -29,7 +29,7 @@ def leggi(f):
     return att,voti,ann
 def elenco(f):
     t=open(f,encoding='utf-8').read().strip(); h,_,j=t.partition('|')
-    if sha(j)!=h: sys.exit('elenco.txt non è una copia fedele di SALESIANI.elenco(): ricopialo')
+    if sha(j)!=h: sys.exit('elenco.txt non è una copia fedele dell'elenco nella pagina: ricopialo')
     return json.loads(j)
 if __name__=='__main__':
     cmd,f,e=sys.argv[1:4]; att,voti,ann=leggi(f); E=elenco(e); app={x[0]:(x[1],x[2]) for x in E['attivita']}; oggi=dt.date.today()
@@ -52,9 +52,9 @@ if __name__=='__main__':
         if len(base.get('voti_togli',[]))>5: sys.exit('Troppi voti da togliere: il foglio Voti va controllato prima di inviare')
         blocchi=[base]
         for k,x in righe:
-            if len(testo(blocchi[-1]))+len(testo(x))>5000: blocchi.append({})
+            if len(testo(blocchi[-1]))+len(testo(x))>4000: blocchi.append({})
             blocchi[-1].setdefault(k,[]).append(x)
         blocchi[-1]['ultimo']=True
-        print(f'{len(righe)} differenze, {len(blocchi)} comandi da eseguire in ordine:')
-        for b in blocchi: print(f"\nawait SALESIANI.invia('{sha(testo(b))}', {testo(b)})")
+        print(f'{len(righe)} differenze, {len(blocchi)} blocchi da inviare in ordine, uno alla volta:')
+        for b in blocchi: print(f'\n{sha(testo(b))}|{testo(b)}')
     else: sys.exit(__doc__)
