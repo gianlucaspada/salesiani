@@ -43,12 +43,14 @@ const giornoZaino = () => scuola(oggi()) && new Date().getHours() < 8 ? oggi() :
 /* ---------- stati ---------- */
 const genitore = () => D.ruolo === 'genitore';
 const verificaValida = a => a.genitori && (!a.lollo || Date.parse(a.genitori.il) >= Date.parse(a.lollo.il));
-const daVerificare = a => !a.archiviata && a.lollo && !verificaValida(a);
-const dichiarato = a => a.lollo ? a.lollo.stato : 'Da fare';
+// Un'attività archiviata dall'Excel resta modificabile fino al giorno della consegna.
+const bloccata = a => !!a.archiviata && a.consegna < oggi();
+const daVerificare = a => !bloccata(a) && a.lollo && !verificaValida(a);
+const dichiarato = a => a.lollo ? a.lollo.stato : a.archiviata ? 'Fatto' : 'Da fare';
 const effettivo = a => genitore() && verificaValida(a) ? a.genitori.stato : dichiarato(a);
-const chiusa = a => !!a.archiviata || effettivo(a) === 'Fatto';
+const chiusa = a => bloccata(a) || effettivo(a) === 'Fatto';
 const prova = a => a.tipo === 'Verifica' || a.tipo === 'Interrogazione';
-const inRitardo = a => !a.archiviata && a.tipo !== 'Materiale' && a.consegna < oggi() && ['Da fare', 'Parziale'].includes(effettivo(a));
+const inRitardo = a => !bloccata(a) && a.tipo !== 'Materiale' && a.consegna < oggi() && ['Da fare', 'Parziale'].includes(effettivo(a));
 
 /* ---------- salvataggi ---------- */
 async function salva(modifica, invia) {
@@ -80,13 +82,13 @@ function riga(a, opz = {}) {
   if (a.procurare && s !== 'Fatto') info.push(h('span', { class: 'procura' }, 'da procurare'));
   if (opz.consegna) info.push(h('span', {}, `per ${breve(a.consegna)}`));
   if (a.pianificata && s !== 'Fatto' && !opz.nelPiano) info.push(h('span', {}, `lo ${genitore() ? 'fa' : 'faccio'} ${breve(a.pianificata)}`));
-  if (genitore() && !a.archiviata && (a.lollo || a.genitori)) {
-    info.push(h('span', {}, `Lollo: ${dichiarato(a).toLowerCase()}`));
+  if (genitore() && !bloccata(a) && (a.lollo || a.genitori)) {
+    if (a.lollo) info.push(h('span', {}, `Lollo: ${dichiarato(a).toLowerCase()}`));
     if (a.genitori) info.push(h('span', { class: verificaValida(a) ? 'ok' : 'dubbio' }, verificaValida(a) ? `verificato: ${a.genitori.stato.toLowerCase()}` : 'da verificare di nuovo'));
   } else if (!genitore() && (s === 'Parziale' || s === 'Ripassare')) info.push(h('span', { class: 't-' + CLASSE[s] }, s === 'Parziale' ? 'fatto in parte' : 'da ripassare'));
   const nome = `${a.materia}, ${a.tipo.toLowerCase()}`;
-  return h('li', { class: 'riga' + ((s === 'Fatto' || a.archiviata) && !(genitore() && daVerificare(a)) ? ' chiusa' : '') },
-    genitore() || a.archiviata ? h('span', { class: 'spunta ferma' }, simbolo(a.archiviata ? 'Fatto' : s))
+  return h('li', { class: 'riga' + ((s === 'Fatto' || bloccata(a)) && !(genitore() && daVerificare(a)) ? ' chiusa' : '') },
+    genitore() || bloccata(a) ? h('span', { class: 'spunta ferma' }, simbolo(bloccata(a) ? 'Fatto' : s))
       : h('button', { class: 'spunta', 'aria-pressed': String(s === 'Fatto'), 'aria-label': `${nome}: ${s === 'Fatto' ? 'riapri' : 'segna fatto'}`, onclick: () => cambiaStato(a, s === 'Fatto' ? 'Da fare' : 'Fatto') }, simbolo(s)),
     h('button', { class: 'corpo', onclick: () => dettaglio(a.id) },
       h('span', { class: 'titolo' }, opz.senzaMateria ? null : h('b', {}, a.materia), a.tipo !== 'Compito' ? h('span', { class: 'tipo' + (prova(a) ? ' prova' : '') }, a.tipo) : null),
@@ -118,7 +120,7 @@ function vSettimana() {
       }
     }
     if (scuola(g)) saltoDetto = false;
-    const consegne = D.attivita.filter(a => a.consegna === g && !(a.archiviata && !genitore())), faccio = piani.filter(a => a.pianificata === g);
+    const consegne = D.attivita.filter(a => a.consegna === g), faccio = piani.filter(a => a.pianificata === g);
     const d = data(g), forte = g === oggi() || g === prossimoG;
     const eti = g === oggi() ? 'Oggi' : g === piu(oggi(), 1) ? 'Domani' : g === prossimoG ? 'Prossimo giorno di scuola' : null;
     out.push(h('section', { class: 'giorno' + (forte ? ' forte' : '') + (scuola(g) ? '' : ' casa') },
@@ -135,7 +137,7 @@ function vSettimana() {
 function vociZaino(g) {
   const mat = [...new Set(D.orario.filter(o => o.giorno === data(g).getDay()).sort((a, b) => a.ora - b.ora).map(o => o.materia))];
   const cart = mat.filter(m => D.materie.find(x => x.nome === m)?.cartellina);
-  const v = D.attivita.filter(a => a.tipo === 'Materiale' && a.consegna === g && !a.archiviata).map(a => ({ k: 'att:' + a.id, t: a.descrizione, m: a.materia, procura: a.procurare, imp: true }));
+  const v = D.attivita.filter(a => a.tipo === 'Materiale' && a.consegna === g).map(a => ({ k: 'att:' + a.id, t: a.descrizione, m: a.materia, procura: a.procurare, imp: true }));
   if (cart.length) v.push({ k: 'cartellina', t: `Cartellina di ${cart.join(' e ')}`, m: 'Col materiale dentro', imp: true });
   mat.forEach(m => v.push({ k: 'mat:' + m, t: m, m: m === 'Educazione motoria' ? 'Scarpe e tuta' : 'Libri e quaderno' }));
   const messe = new Set(D.zaino.filter(z => z.data === g).map(z => z.voce));
@@ -171,7 +173,7 @@ function vZaino() {
 
 /* ---------- verifiche ---------- */
 function vVerifiche() {
-  const p = D.attivita.filter(prova), pros = p.filter(a => a.consegna >= oggi() && !a.archiviata), pass = p.filter(a => !pros.includes(a)).reverse();
+  const p = D.attivita.filter(prova), pros = p.filter(a => a.consegna >= oggi()), pass = p.filter(a => !pros.includes(a)).reverse();
   return [
     pros.length ? pros.map(a => h('section', { class: 'giorno' }, h('header', {}, h('span', { class: 'numero' }, String(data(a.consegna).getDate())),
       h('h2', {}, GG[data(a.consegna).getDay()], h('small', {}, MM[data(a.consegna).getMonth()])), h('span', { class: 'eti' }, relativa(a.consegna))), lista([a])))
@@ -231,7 +233,7 @@ function dettaglio(id) {
     h('div', { class: 'alto' }, h('h2', {}, a.materia), h('button', { class: 'chiudi', 'aria-label': 'Chiudi', onclick: () => dlg.close() }, '✕')),
     h('p', { class: 'info' }, h('span', {}, a.tipo), h('span', {}, `per ${lunga(a.consegna)}`), a.presunta ? h('span', { class: 'dubbio' }, 'data da confermare') : null, a.assegnata ? h('span', {}, `assegnato ${breve(a.assegnata)}`) : null),
     h('p', { class: 'pieno' }, conLink(a.descrizione)),
-    a.archiviata ? h('p', { class: 'info' }, `Completata e archiviata ${breve(a.archiviata)}`) : [
+    bloccata(a) ? h('p', { class: 'info' }, `Completata e archiviata ${breve(a.archiviata)}`) : [
       gen ? h('p', { class: 'riepilogo' }, a.lollo ? `Lollo ha segnato: ${a.lollo.stato.toLowerCase()} (${quando(a.lollo.il)}).` : 'Lollo non ha ancora segnato niente.') : null,
       h('h3', {}, gen ? 'La vostra verifica' : 'A che punto sei?'),
       h('div', { class: 'scelte' }, STATI.map(s => h('button', { class: CLASSE[s], 'aria-pressed': String(s === attuale), onclick: () => fai(() => cambiaStato(a, s)) }, simbolo(s), s))),
