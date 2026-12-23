@@ -29,7 +29,7 @@ def leggi(f):
     return att,voti,ann
 def elenco(f):
     t=open(f,encoding='utf-8').read().strip(); h,_,j=t.partition('|')
-    if sha(j)!=h: sys.exit('elenco.txt non è una copia fedele dell'elenco nella pagina: ricopialo')
+    if sha(j)!=h: sys.exit('elenco.txt non è una copia fedele di quello nella pagina: ricopialo')
     return json.loads(j)
 if __name__=='__main__':
     cmd,f,e=sys.argv[1:4]; att,voti,ann=leggi(f); E=elenco(e); app={x[0]:(x[1],x[2]) for x in E['attivita']}; oggi=dt.date.today()
