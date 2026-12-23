@@ -45,7 +45,7 @@ const genitore = () => D.ruolo === 'genitore';
 const verificaValida = a => a.genitori && (!a.lollo || Date.parse(a.genitori.il) >= Date.parse(a.lollo.il));
 // Un'attività archiviata dall'Excel resta modificabile fino al giorno della consegna.
 const bloccata = a => !!a.archiviata && a.consegna < oggi();
-const daVerificare = a => !bloccata(a) && a.lollo && !verificaValida(a);
+const daVerificare = a => !bloccata(a) && a.lollo && a.lollo.stato !== 'Da fare' && !verificaValida(a);
 const dichiarato = a => a.lollo ? a.lollo.stato : a.archiviata ? 'Fatto' : 'Da fare';
 const effettivo = a => genitore() && verificaValida(a) ? a.genitori.stato : dichiarato(a);
 const chiusa = a => bloccata(a) || effettivo(a) === 'Fatto';
@@ -239,6 +239,7 @@ function dettaglio(id) {
       h('div', { class: 'scelte' }, STATI.map(s => h('button', { class: CLASSE[s], 'aria-pressed': String(s === attuale), onclick: () => fai(() => cambiaStato(a, s)) }, simbolo(s), s))),
       !gen && a.consegna > oggi() ? [h('h3', {}, h('label', { for: 'piano' }, 'Lo farò il')), h('div', { class: 'piano' }, campo, a.pianificata ? h('button', { onclick: () => fai(() => salva(() => { trova(id).pianificata = null; }, () => API.pianifica(id, null))) }, 'Togli') : null)] : null,
       a.tipo === 'Materiale' ? h('label', { class: 'interruttore' }, h('input', { type: 'checkbox', checked: a.procurare, onchange: e => { const v = e.target.checked; fai(() => salva(() => { trova(id).procurare = v; }, () => API.procurare(id, v))); } }), 'Da procurare (non ce l’abbiamo in casa)') : null],
+    gen && a.avvertenza ? h('p', { class: 'riepilogo' }, `Dal registro: ${a.avvertenza}`) : null,
     gen ? [h('h3', {}, h('label', { for: 'nota' }, 'Nota riservata ai genitori')), nota,
       h('div', { class: 'azioni' }, h('button', { class: 'primario', onclick: () => { const t = nota.value.trim(); fai(() => salva(() => { trova(id).nota = t ? { testo: t, autore: D.nome, il: new Date().toISOString() } : null; }, () => API.nota(id, t))); } }, 'Salva nota')),
       a.storia?.length ? h('details', {}, h('summary', {}, 'Storia degli stati'), h('ul', { class: 'storia' }, [...a.storia].reverse().map(s => h('li', {}, `${quando(s.il)}: ${s.autore}, ${s.stato.toLowerCase()}`)))) : null] : null));
@@ -257,7 +258,7 @@ function disegna() {
   radice.replaceChildren(
     h('header', { class: 'barra' }, h('h1', {}, scheda), h('span', { class: 'chi' }, D.nome)),
     offline ? h('p', { class: 'offline' }, 'Senza rete: vedi gli ultimi dati salvati.') : '',
-    h('main', {}, sch.find(s => s[0] === scheda)[1]()),
+    h('main', {}, sch.find(s => s[0] === scheda)[1](), D.aggiornato && scheda === sch[0][0] ? h('p', { class: 'vuoto' }, `Registro letto ${quando(D.aggiornato)}.`) : null),
     h('nav', { 'aria-label': 'Schede' }, sch.map(([n]) => { const c = n === 'Controllo' ? D.attivita.filter(daVerificare).length : 0; return h('button', { 'aria-current': n === scheda ? 'page' : null, onclick: () => { scheda = n; disegna(); scrollTo(0, 0); } }, n, c ? h('span', { class: 'bollo' }, String(c)) : null); })));
   radice.querySelectorAll('details>summary').forEach(s => { if (aperti.has(s.textContent)) s.parentElement.open = true; });
   scrollTo(0, y); if (fuoco) [...radice.querySelectorAll('[aria-label]')].find(e => e.getAttribute('aria-label') === fuoco)?.focus({ preventScroll: true });
