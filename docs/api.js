@@ -31,6 +31,13 @@ window.API = (() => {
     pianifica: (id, d) => rpc('app_pianifica', { p_attivita: id, p_data: d }),
     procurare: (id, v) => rpc('app_procurare', { p_attivita: id, p_valore: v }),
     rimanda: (id, v) => rpc('app_rimanda', { p_attivita: id, p_attivo: v }),
+    notifiche: {
+      stato: () => rpc('app_notifiche_stato', {}),
+      attiva: s => rpc('app_notifiche_attiva', { p_endpoint: s.endpoint, p_p256dh: s.keys.p256dh, p_auth: s.keys.auth }),
+      spegni: e => rpc('app_notifiche_spegni', { p_endpoint: e }),
+      prova: e => rpc('app_notifiche_prova', { p_endpoint: e }),
+      esito: n => rpc('app_notifiche_esito', { p_invio: n })
+    },
     nota: (id, t) => rpc('app_nota', { p_attivita: id, p_testo: t }),
     zaino: (data, voce, messo) => rpc('app_zaino', { p_data: data, p_voce: voce, p_messo: messo })
   };

@@ -254,6 +254,52 @@ function dettaglio(id) {
   document.body.append(dlg); dlg.showModal();
 }
 
+/* ---------- notifiche ---------- */
+// null: non disponibili (demo, browser vecchio o database non ancora pronto)
+let N = null, occupato = false;
+const RIMANDA = 'salesiani.nonora';
+const rimandate = () => { try { return !!localStorage.getItem(RIMANDA); } catch { return false; } };
+const byteChiave = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function preparaNotifiche() {
+  if (!API.notifiche || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+  try {
+    const { chiave } = await API.notifiche.stato(), reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    const usata = sub?.options?.applicationServerKey;
+    if (usata && String(new Uint8Array(usata)) !== String(byteChiave(chiave))) { await sub.unsubscribe(); sub = null; }
+    if (Notification.permission === 'granted' && sub) await API.notifiche.attiva(sub.toJSON());
+    N = { chiave, reg, sub: Notification.permission === 'granted' ? sub : null }; if (D) disegna();
+  } catch { /* si riprova alla prossima apertura */ }
+}
+async function conNotifiche(f, errore) {
+  if (occupato) return; occupato = true; disegna();
+  try { await f(); } catch (e) { avviso(e.message === 'rete' ? 'Serve la connessione. Riprova.' : errore); }
+  occupato = false; if (D) disegna();
+}
+const accendi = () => conNotifiche(async () => {
+  const p = await Notification.requestPermission();
+  if (p !== 'granted') { avviso(p === 'denied' ? 'Le notifiche sono bloccate: consentile nelle impostazioni di Android, alla voce App, Salesiani, Notifiche.' : 'Per ricevere gli avvisi devi consentire le notifiche.'); return; }
+  const s = await N.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: byteChiave(N.chiave) });
+  await API.notifiche.attiva(s.toJSON()); N.sub = s; await inviaProva();
+}, 'Attivazione non riuscita. Riprova tra poco.');
+async function inviaProva() {
+  const n = await API.notifiche.prova(N.sub.endpoint); avviso('Notifica di prova in arrivo…');
+  let e = 'attesa'; for (let i = 0; i < 8 && e === 'attesa'; i++) { await new Promise(r => setTimeout(r, 2500)); const r = await API.notifiche.esito(n); e = typeof r === 'string' ? r : JSON.stringify(r); }
+  avviso(/"stato":\s*2\d\d/.test(e) ? 'Prova inviata: controlla la tendina delle notifiche.' : `La prova non è partita (${e}).`);
+}
+const spegni = () => conNotifiche(async () => { const e = N.sub.endpoint; await API.notifiche.spegni(e); await N.sub.unsubscribe(); N.sub = null; }, 'Non sono riuscito a disattivarle. Riprova.');
+function riquadroNotifiche() {
+  if (!N) return null;
+  if (N.sub) return h('p', { class: 'vuoto notifiche' }, 'Notifiche attive. ', h('button', { disabled: occupato, onclick: () => conNotifiche(inviaProva, 'Prova non riuscita: aspetta qualche minuto e riprova.') }, 'Invia una prova'), h('button', { disabled: occupato, onclick: spegni }, 'Disattiva'));
+  if (rimandate()) return h('p', { class: 'vuoto notifiche' }, 'Notifiche spente. ', h('button', { disabled: occupato, onclick: accendi }, 'Attiva'));
+  return null;
+}
+function invitoNotifiche() {
+  if (!N || N.sub || rimandate()) return null;
+  return h('section', { class: 'invito' }, h('h2', {}, 'Vuoi un avviso alle 20:00?'), h('p', {}, genitore() ? 'Compiti da verificare, zaino e materiale da procurare per il giorno dopo.' : 'Lo zaino per il giorno dopo e i compiti da rivedere.'),
+    h('div', { class: 'azioni' }, h('button', { class: 'primario', disabled: occupato, onclick: accendi }, occupato ? 'Un momento…' : 'Attiva le notifiche'), h('button', { onclick: () => { try { localStorage.setItem(RIMANDA, '1'); } catch { /* solo per questa volta */ } disegna(); } }, 'Non ora')));
+}
+
 /* ---------- struttura ---------- */
 const SCHEDE = {
   lollo: [['Settimana', vSettimana], ['Zaino', vZaino], ['Verifiche', vVerifiche], ['Materie', vMaterie], ['Voti', vVoti]],
@@ -266,7 +312,7 @@ function disegna() {
   radice.replaceChildren(
     h('header', { class: 'barra' }, h('h1', {}, scheda), h('span', { class: 'chi' }, D.nome)),
     offline ? h('p', { class: 'offline' }, 'Senza rete: vedi gli ultimi dati salvati.') : '',
-    h('main', {}, sch.find(s => s[0] === scheda)[1](), D.aggiornato && scheda === sch[0][0] ? h('p', { class: 'vuoto' }, `Registro letto ${quando(D.aggiornato)}.`) : null),
+    h('main', {}, scheda === sch[0][0] ? invitoNotifiche() : null, sch.find(s => s[0] === scheda)[1](), D.aggiornato && scheda === sch[0][0] ? h('p', { class: 'vuoto' }, `Registro letto ${quando(D.aggiornato)}.`) : null, scheda === sch[0][0] ? riquadroNotifiche() : null),
     h('nav', { 'aria-label': 'Schede' }, sch.map(([n]) => { const c = n === 'Controllo' ? D.attivita.filter(daVerificare).length : 0; return h('button', { 'aria-current': n === scheda ? 'page' : null, onclick: () => { scheda = n; disegna(); scrollTo(0, 0); } }, n, c ? h('span', { class: 'bollo' }, String(c)) : null); })));
   radice.querySelectorAll('details>summary').forEach(s => { if (aperti.has(s.textContent)) s.parentElement.open = true; });
   scrollTo(0, y); if (fuoco) [...radice.querySelectorAll('[aria-label]')].find(e => e.getAttribute('aria-label') === fuoco)?.focus({ preventScroll: true });
@@ -279,7 +325,7 @@ function ingresso(t) {
     h('p', {}, t), h('label', { for: 'link' }, 'Incolla qui il tuo collegamento personale'), c, h('button', { class: 'primario' }, 'Entra'))));
 }
 async function aggiorna() {
-  try { const n = await API.carica(); if (inCorso) return; const cambia = offline || JSON.stringify(n) !== JSON.stringify(D); D = n; offline = false; if (cambia) disegna(); }
+  try { const n = await API.carica(); if (inCorso) return; const cambia = offline || JSON.stringify(n) !== JSON.stringify(D); D = n; offline = false; vaiRichiesta(); if (cambia) disegna(); }
   catch (e) {
     if (e.message === 'accesso') return ingresso('Questo collegamento non è valido.');
     D = D || API.copia();
@@ -287,10 +333,15 @@ async function aggiorna() {
     else radice.replaceChildren(h('main', {}, vuoto('Non riesco a leggere i dati. Controlla la connessione.'), h('button', { class: 'primario', onclick: avvia }, 'Riprova')));
   }
 }
-async function avvia() { if (!API.haCodice()) return ingresso('Per entrare serve il collegamento che ti ha dato papà.'); D = API.copia(); if (D) disegna(); await aggiorna(); }
+async function avvia() { if (!API.haCodice()) return ingresso('Per entrare serve il collegamento che ti ha dato papà.'); D = API.copia(); if (D) { vaiRichiesta(); disegna(); } await aggiorna(); if (D) preparaNotifiche(); }
+// Toccando una notifica si apre la scheda giusta.
+let richiesta = new URLSearchParams(location.search).get('scheda');
+if (richiesta) history.replaceState(null, '', location.pathname);
+function vaiRichiesta() { if (richiesta && SCHEDE[D.ruolo].some(s => s[0] === richiesta)) scheda = richiesta; richiesta = null; }
+navigator.serviceWorker?.addEventListener('message', e => { if (!e.data?.scheda || !D) return; richiesta = e.data.scheda; document.querySelector('dialog')?.close(); vaiRichiesta(); disegna(); scrollTo(0, 0); aggiorna(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && !inCorso && !document.querySelector('dialog')) aggiorna(); });
 setInterval(() => { if (!document.hidden && D && !inCorso && !document.querySelector('dialog')) aggiorna(); }, 60000);
 window.APP = { avvia: () => { D = null; scheda = null; offline = false; return avvia(); } };
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.DEMO) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && window.isSecureContext && !window.DEMO) navigator.serviceWorker.register('sw.js');
 avvia();
 })();

@@ -76,3 +76,6 @@ textarea{display:block;margin:8px 0}
 .offline{background:var(--ambra);color:var(--fondo);padding:8px 16px;font-weight:600}
 .avviso{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));max-width:608px;margin:0 auto;background:var(--testo);color:var(--fondo);padding:14px 16px;font-weight:600}
 .ingresso{display:grid;gap:12px;margin-top:24px}
+.invito{margin-top:16px;padding:16px;border:2px solid var(--testo)}.invito h2{font:700 1.4rem/1.15 var(--forma)}.invito p{margin:6px 0 14px}
+.notifiche button{min-height:44px;padding:0 8px;text-decoration:underline;font-weight:600;color:var(--testo)}
+button:disabled{opacity:.55;cursor:default}
