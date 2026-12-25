@@ -79,3 +79,10 @@ textarea{display:block;margin:8px 0}
 .invito{margin-top:16px;padding:16px;border:2px solid var(--testo)}.invito h2{font:700 1.4rem/1.15 var(--forma)}.invito p{margin:6px 0 14px}
 .notifiche button{min-height:44px;padding:0 8px;text-decoration:underline;font-weight:600;color:var(--testo)}
 button:disabled{opacity:.55;cursor:default}
+.premi{margin-top:16px;padding-bottom:4px;border-bottom:2px solid var(--testo)}.premi>h2{font:700 1.5rem/1.15 var(--forma)}
+.strisce{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 6px}.striscia span{display:block;height:44px;border:2px solid var(--tenue)}.striscia small{display:block;text-align:center;font:600 1rem/1.3 var(--forma);color:var(--tenue)}
+.striscia.ok span{border-color:#000;background:linear-gradient(90deg,#000 50%,#b8001b 50%)}.striscia.pronta span{border-color:#b8001b;background:linear-gradient(0deg,#b8001b 30%,transparent 30%)}
+.striscia.persa span,.striscia.annullata span{background:var(--piano);border-color:var(--linea)}.striscia.annullata span{border-style:dashed;border-color:var(--ambra)}.striscia.assente span,.striscia.fuori span{border:2px dotted var(--linea)}
+.premio{margin-top:12px;padding:12px 14px;border:2px solid var(--rosso);display:grid;gap:10px}.premi details{margin-top:4px}.premi details p{margin:6px 0 10px}
+.tappe li{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;min-height:44px;border-top:1px solid var(--linea)}.tappe li span{flex:1 1 auto}.tappe button{min-height:44px;padding:0 4px;text-decoration:underline;font-weight:600}
+@media(prefers-color-scheme:dark){.striscia.ok span{border-color:#fff}}

@@ -254,6 +254,39 @@ function dettaglio(id) {
   document.body.append(dlg); dlg.showModal();
 }
 
+/* ---------- premi ---------- */
+const euro = v => `${String(+v).replace('.', ',')} €`;
+const ESITI = { ok: 'a posto', persa: 'non riuscita', assente: 'assente, non si conta', annullata: 'tolta da mamma e papà' };
+function vPremi() {
+  const P = D.premi; if (!P) return null;
+  const gen = genitore(), a = P.adesso, perData = new Map(P.giornate.map(g => [g.data, g])), n = P.conteggio;
+  const manca = P.prossima ? P.prossima.giornate - n : 0;
+  const rif = a ? a.data : oggi(), lun = piu(rif, 1 - (data(rif).getDay() || 7));
+  const strisce = [0, 1, 2, 3, 4].map(i => {
+    const g = piu(lun, i), e = perData.get(g)?.esito, fuori = !scuola(g) || g < P.inizio, stato = fuori ? 'fuori' : e || (a && a.data === g && a.ok ? 'pronta' : 'attesa');
+    const testo = fuori ? 'non si conta' : e ? ESITI[e] : stato === 'pronta' ? 'pronta' : 'da fare';
+    return h('li', { class: 'striscia ' + stato, 'aria-label': `${lunga(g)}: ${testo}` }, h('span', { 'aria-hidden': 'true' }), h('small', { 'aria-hidden': 'true' }, GG[data(g).getDay()].slice(0, 3)));
+  });
+  const mancano = a ? [a.zaino < a.zaino_tot ? `zaino ${a.zaino} su ${a.zaino_tot}` : null, a.compiti < a.compiti_tot ? (a.compiti_tot - a.compiti === 1 ? 'un compito da segnare' : `${a.compiti_tot - a.compiti} compiti da segnare`) : null].filter(Boolean) : [];
+  const daDare = P.raggiunte.filter(t => !t.consegnato);
+  const azione = (g, cosa) => salva(() => {}, () => API.giornata(g, cosa));
+  const bottone = (g, cosa, testo) => h('button', { 'aria-label': `${testo}: ${lunga(g)}`, onclick: () => azione(g, cosa) }, testo);
+  const righe = !gen ? [] : [...(a && !perData.has(a.data) && a.data <= (prossimo(oggi()) || '') ? [{ data: a.data, esito: null }] : []), ...P.giornate.slice(0, 15)];
+  return h('section', { class: 'premi' },
+    h('h2', {}, P.prossima ? `Prossima tappa: ${P.prossima.giornate} giornate, ${euro(P.prossima.importo)}` : 'Tutte le tappe raggiunte!'),
+    h('p', {}, !P.prossima ? `${gen ? 'Lollo è' : 'Sei'} a ${n} giornate a posto.` : `${gen ? 'Lollo è' : 'Sei'} a ${n}, ${gen ? 'gliene' : 'te ne'} ${manca === 1 ? 'manca una' : `mancano ${manca}`}.`),
+    h('ul', { class: 'strisce' }, strisce),
+    a ? h('p', { class: 'info' }, perData.get(a.data)?.esito === 'assente' ? `Assente ${lunga(a.data)}: non si conta.` : mancano.length ? `Per ${lunga(a.data)}: ${mancano.join(', ')}. C’è tempo fino alle 8:00.` : `Per ${lunga(a.data)} è tutto a posto.`) : null,
+    daDare.map(t => h('div', { class: 'premio' }, h('p', {}, h('b', {}, gen ? `Premio da consegnare: ${euro(t.importo)}` : `Hai vinto ${euro(t.importo)}!`), ` ${t.giornate} giornate a posto.${gen ? '' : ' Chiedili a mamma o papà.'}`),
+      gen ? h('button', { class: 'primario', onclick: () => salva(() => { t.consegnato = true; }, () => API.premio(t.numero, true)) }, 'Consegnato') : null)),
+    h('details', {}, h('summary', {}, 'Tappe e regole'),
+      P.raggiunte.length ? h('ul', { class: 'tappe' }, P.raggiunte.map(t => h('li', {}, `${t.giornate} giornate: ${euro(t.importo)}, ${t.consegnato ? 'consegnato' : 'da consegnare'}`))) : null,
+      gen && P.tappe ? h('p', {}, `Tutte le tappe: ${P.tappe.map(t => `${t.giornate} (${euro(t.importo)})`).join(', ')}. Lollo vede solo la prossima.`) : P.dopo ? h('p', {}, P.dopo === 1 ? 'Dopo questa c’è un’altra tappa.' : `Dopo questa ci sono altre ${P.dopo} tappe.`) : null,
+      h('p', {}, 'Una giornata è a posto se entro le 8:00 lo zaino è tutto spuntato e ogni compito per quel giorno è segnato. Vale anche «Parziale». Una giornata persa non cancella le altre. Se le spunte non sono vere, mamma e papà possono toglierla.'),
+      righe.length ? h('ul', { class: 'tappe' }, righe.map(g => h('li', {}, h('span', {}, `${breve(g.data)}: ${g.esito ? ESITI[g.esito] : 'in corso'}${g.mancava && g.esito === 'persa' ? ` (${g.mancava})` : ''}`),
+        g.esito === 'assente' || g.esito === 'annullata' ? bottone(g.data, 'ripristina', 'Annulla') : [g.esito === 'ok' ? bottone(g.data, 'non_vale', 'Non vale') : null, bottone(g.data, 'assente', 'Assente')]))) : null));
+}
+
 /* ---------- notifiche ---------- */
 // null: non disponibili (demo, browser vecchio o database non ancora pronto)
 let N = null, occupato = false;
@@ -312,7 +345,7 @@ function disegna() {
   radice.replaceChildren(
     h('header', { class: 'barra' }, h('h1', {}, scheda), h('span', { class: 'chi' }, D.nome)),
     offline ? h('p', { class: 'offline' }, 'Senza rete: vedi gli ultimi dati salvati.') : '',
-    h('main', {}, scheda === sch[0][0] ? invitoNotifiche() : null, sch.find(s => s[0] === scheda)[1](), D.aggiornato && scheda === sch[0][0] ? h('p', { class: 'vuoto' }, `Registro letto ${quando(D.aggiornato)}.`) : null, scheda === sch[0][0] ? riquadroNotifiche() : null),
+    h('main', {}, scheda === sch[0][0] ? [invitoNotifiche(), vPremi()] : null, sch.find(s => s[0] === scheda)[1](), D.aggiornato && scheda === sch[0][0] ? h('p', { class: 'vuoto' }, `Registro letto ${quando(D.aggiornato)}.`) : null, scheda === sch[0][0] ? riquadroNotifiche() : null),
     h('nav', { 'aria-label': 'Schede' }, sch.map(([n]) => { const c = n === 'Controllo' ? D.attivita.filter(daVerificare).length : 0; return h('button', { 'aria-current': n === scheda ? 'page' : null, onclick: () => { scheda = n; disegna(); scrollTo(0, 0); } }, n, c ? h('span', { class: 'bollo' }, String(c)) : null); })));
   radice.querySelectorAll('details>summary').forEach(s => { if (aperti.has(s.textContent)) s.parentElement.open = true; });
   scrollTo(0, y); if (fuoco) [...radice.querySelectorAll('[aria-label]')].find(e => e.getAttribute('aria-label') === fuoco)?.focus({ preventScroll: true });

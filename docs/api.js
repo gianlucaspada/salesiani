@@ -38,6 +38,8 @@ window.API = (() => {
       prova: e => rpc('app_notifiche_prova', { p_endpoint: e }),
       esito: n => rpc('app_notifiche_esito', { p_invio: n })
     },
+    giornata: (g, azione) => rpc('app_giornata', { p_data: g, p_azione: azione }),
+    premio: (n, v) => rpc('app_premio', { p_numero: n, p_consegnato: v }),
     nota: (id, t) => rpc('app_nota', { p_attivita: id, p_testo: t }),
     zaino: (data, voce, messo) => rpc('app_zaino', { p_data: data, p_voce: voce, p_messo: messo })
   };
